@@ -53,6 +53,24 @@
 - 示範影片（每一版都要給使用者）：在 `app/` 裡 `flutter test test/demo/demo_video_test.dart --dart-define=DEMO=true`（約 5～10 分鐘，要 ffmpeg），再在專案根目錄 `python3 tools/demo_audio.py` 把背景音樂和音效混進去。輸出 `app/build/demo/demo.mp4`；`chapters.txt` 是每一段開始的格數（每秒 10 格），用來剪新功能的片段。
 
 ## 程式在哪裡（開始寫程式後照這樣放）
-- `app/lib/core/`：題目資料和出題規則、存檔、聲音、語音。
-- `app/lib/features/`：樂園地圖、六個遊戲、偵探手冊、休息、家長關卡和家長模式。
+- `app/lib/core/`：題目資料（`content.dart`：放哪裡的場景和地方，`Place.area` 是可以放東西的範圍，天空和海只有畫出來的那一條，同一個場景的範圍不能重疊；哪個不一樣的東西和規則，每題只能有一個說得通的答案）、出題規則（`rounds.dart`）、存檔的東西（`game.dart`：設定，`Settings.withAGame` 至少留一個遊戲；`SavedSitting` 玩到一半的時間；`GateLock` 家長關卡的鎖）、聲音（`sounds.dart`：媒體音量、不搶聲音）、語音（`voice.dart`：只準備一次、只念最新的一句、在背景不說話）、`providers.dart`（`sittingProvider` 這次玩了多久、`busyProvider` 正在玩的那一題、`parentGateProvider` 家長關卡開著）。
+- `app/lib/app/`：路由和休息時間（`app.dart` 的 `RestGuard`：家長關卡、家長模式、背景的時間不算；關掉再打開 10 分鐘內接著算；時間到了正在玩的那一題先玩完，最多兩分鐘；地圖和休息畫面的返回鍵不會關掉 APP）、共用元件（`widgets.dart`：`speak`、`HushOnLeave` 離開畫面停自己的話、`Later` 等語音念完）。
+- `app/lib/features/`：樂園地圖、六個遊戲（`play/`：`drop_board.dart` 拖放，手指被打斷時東西回原位）、偵探手冊、休息、家長關卡和家長模式（`parent_gate.dart`：`ParentPass`、`ParentWatch` 放到背景或五分鐘沒碰就關掉、鎖一分鐘／五分鐘／十五分鐘）。
+- 測試：`rules_test`（題目、放哪裡的範圍不重疊、哪個不一樣只有一個答案、至少留一個遊戲、存檔）、`safety_test`（權限、語音、不備份、聲音、家長關卡）、`version_test`、`screens_test`（玩的時間、背景、關掉再打開、時間往回調、正在玩的先玩完、返回鍵、離開畫面的語音、是誰的多的東西、拖到一半被打斷、大樹、家長模式自己關掉、家長關卡的鎖）、`flow_test`（手機和平板，截圖）、`demo/demo_video_test.dart`。
 - 圖：`design/art/`（Python 畫 SVG，三種畫風各一套工具）；聲音：`design/sounds/make_sounds.py`。
+
+## 目前的狀態（2026-11-26）
+- 0.1.1 已發布。
+- 0.1.2（修正版）做好了、測試都過了，推到工作分支 `claude/relaxed-albattani-6mbwpz`，**還沒發布**（還沒推 `main`，推之前要先問使用者）。修了：
+  - 「放哪裡？」大自然：天空的範圍蓋住大樹上半部，猴子、松鼠放在樹上會被當成放天空；海的範圍伸進托盤。現在每個地方只有畫出來的那一塊算數，範圍不重疊（`rules_test` 檢查每個場景）。
+  - 玩的時間：家長關卡和家長模式的時間、APP 在背景的時間不算；在背景不會開始休息；APP 關掉再打開 10 分鐘內接著算；手機時間往回調不會多玩、不會提早結束休息；時間到了正在玩的那一題先玩完（最多兩分鐘）；家長答題時不會被休息打斷。
+  - 返回鍵在地圖和休息畫面不會關掉 APP。
+  - 「是誰的？」大：多的那樣東西不會讓人發亮；大家都拿到後不會打斷阿布。
+  - 「哪個不一樣？」：會飛的只放動物（拿掉飛機）；紅色能吃的改成蘋果、草莓、櫻桃（新畫的 `cherry`），番茄只出現在「圓的」那一題。
+  - 拖東西、畫線到一半被打斷（`PointerCancel`），東西回原位、不算放下。
+  - 家長模式不能把遊戲全部關掉。
+  - 語音：Android 11 以後找得到手機的語音（`TTS_SERVICE`）；只準備一次、只念最新的一句；離開遊戲會停；在背景不說話。
+  - 聲音改用媒體音量，震動、靜音模式也聽得到。
+  - 家長關卡的鎖越來越久（1、5、15 分鐘）、存起來；家長模式和家長關卡放到背景或五分鐘沒碰就關掉。
+  - 不備份到雲端（`allowBackup="false"`、`data_extraction_rules.xml`）；打包時多檢查相機、麥克風、聯絡人、照片的權限。
+- 還沒在真手機上試過：語音有沒有出來（Android 11 以後）、震動模式下的聲音、背景的時間、小手機上資源回收的桶子好不好放、Android 16 平板會不會轉成橫的。
