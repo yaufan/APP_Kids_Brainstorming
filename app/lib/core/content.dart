@@ -3,6 +3,8 @@
 /// `assets/art/<land>/<id>.svg` (design/art/ draws them).
 library;
 
+import 'dart:ui' show Offset, Rect;
+
 /// The three lands of the park, each drawn in its own cartoon style.
 enum Land {
   city('卡通城'),
@@ -77,9 +79,9 @@ String art(Land land, String id) => 'assets/art/${land.name}/$id.svg';
 // ---------------------------------------------------------------- 卡通城：放哪裡？
 
 /// A place in a scene things go to; [x], [y], [w] are fractions of the scene
-/// (its centre and width).
+/// (its centre and width). Its picture is a square [w] of the scene wide.
 class Place {
-  const Place(this.id, this.zh, {required this.x, required this.y, required this.w, this.from = Level.small});
+  const Place(this.id, this.zh, {required this.x, required this.y, required this.w, this.top = 0, this.bottom = 1, this.from = Level.small});
 
   final String id;
   final String zh;
@@ -87,9 +89,29 @@ class Place {
   final double y;
   final double w;
 
+  /// The rows of its picture that take things (fractions of its height):
+  /// the sky and the sea are drawn in a band across the middle of their
+  /// squares, so the rest of the square must not take the monkey meant for
+  /// the tree, or a thing put back on the tray (test/rules_test.dart: no
+  /// two places of a scene overlap).
+  final double top;
+  final double bottom;
+
   /// The youngest level it is used at (冷凍庫 next to 冰箱 only for 大).
   final Level from;
+
+  /// Its picture in a scene [width] × [height].
+  Rect picture(double width, double height) => Rect.fromCenter(center: Offset(x * width, y * height), width: w * width, height: w * width);
+
+  /// Where things are dropped onto it in a scene [width] × [height].
+  Rect area(double width, double height) {
+    final p = picture(width, height);
+    return Rect.fromLTRB(p.left, p.top + top * p.height, p.right, p.top + bottom * p.height);
+  }
 }
+
+/// The scenes of 放哪裡？ are 390 × 600 (sort_game.dart).
+const sortSceneSize = (width: 390.0, height: 600.0);
 
 /// A thing to put away, the place it belongs, and why (said when it lands).
 class Stray {
@@ -143,7 +165,7 @@ const sortScenes = [
     Place('fridge', '冰箱', x: 0.22, y: 0.64, w: 0.36),
     Place('cupboard', '碗櫃', x: 0.72, y: 0.26, w: 0.44),
     Place('sink', '水槽', x: 0.72, y: 0.62, w: 0.42),
-    Place('freezer', '冷凍庫', x: 0.22, y: 0.41, w: 0.36, from: Level.big),
+    Place('freezer', '冷凍庫', x: 0.22, y: 0.41, w: 0.36, bottom: 0.98, from: Level.big),
   ], [
     Stray('milk', 'fridge', '牛奶要冰在冰箱裡，才不會壞掉。'),
     Stray('vegetables', 'fridge', '青菜放冰箱，才會新鮮。'),
@@ -153,10 +175,10 @@ const sortScenes = [
     Stray('ice_cream', 'freezer', '冰淇淋要放冷凍庫，才不會融化。'),
   ]),
   SortScene('nature', '大自然', Level.mid, [
-    Place('sky', '天空', x: 0.5, y: 0.12, w: 0.9),
+    Place('sky', '天空', x: 0.5, y: 0.12, w: 0.9, top: 0.3, bottom: 0.77),
     Place('tree', '大樹', x: 0.2, y: 0.4, w: 0.36),
     Place('grass', '草地', x: 0.72, y: 0.58, w: 0.5),
-    Place('sea', '海裡', x: 0.5, y: 0.86, w: 0.9),
+    Place('sea', '海裡', x: 0.5, y: 0.86, w: 0.9, top: 0.36, bottom: 0.735),
   ], [
     Stray('bird', 'sky', '小鳥有翅膀，在天空飛。'),
     Stray('squirrel', 'tree', '松鼠住在樹上。'),
@@ -436,8 +458,11 @@ const blockThings = [
   Block('grapes', '葡萄', 'grapes', {'fruit', 'food', 'purple'}),
   Block('orange', '橘子', 'orange', {'fruit', 'food', 'round'}),
   Block('strawberry', '草莓', 'strawberry', {'fruit', 'food', 'red'}),
+  Block('cherry', '櫻桃', 'cherry', {'fruit', 'food', 'red', 'round'}),
   Block('watermelon', '西瓜', 'watermelon', {'fruit', 'food', 'round'}),
-  Block('tomato', '番茄', 'tomato', {'vegetable', 'food', 'red', 'round'}),
+  // Not a vegetable or a red food here: in Taiwan many call it a fruit, so
+  // 「哪個不一樣」 could have two answers (it stays among the round things).
+  Block('tomato', '番茄', 'tomato', {'food', 'round'}),
   Block('carrot', '紅蘿蔔', 'carrot', {'vegetable', 'food'}),
   Block('broccoli', '花椰菜', 'broccoli', {'vegetable', 'food'}),
   Block('car', '汽車', 'car', {'vehicle', 'road'}),
@@ -486,7 +511,8 @@ final oddRules = [
   OddRule({'animal'}, {'fruit'}, (o) => '$o不是動物。', to: Level.mid),
   OddRule({'vehicle'}, {'animal'}, (o) => '$o不是車子。', to: Level.mid),
   OddRule({'clothes'}, {'fruit'}, (o) => '$o不是衣服，不能穿。', to: Level.mid),
-  OddRule({'flies'}, {'legs'}, (o) => '$o不會飛。', from: Level.mid),
+  // Flying animals only: an airplane among them would be a second answer.
+  OddRule({'flies', 'animal'}, {'legs'}, (o) => '$o不會飛。', from: Level.mid),
   OddRule({'road'}, {'flies'}, (o) => '$o在天上飛，不在馬路上跑。', from: Level.mid),
   OddRule({'fruit'}, {'vegetable'}, (o) => '$o是蔬菜，不是水果。', from: Level.mid),
   OddRule({'round'}, {'square'}, (o) => '$o是方方的，不是圓的。', from: Level.mid),

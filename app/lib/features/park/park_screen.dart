@@ -8,6 +8,7 @@ import '../../app/strings.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/content.dart';
+import '../../core/game.dart';
 import '../../core/providers.dart';
 import '../../core/sounds.dart';
 import '../parent/parent_gate.dart';
@@ -50,13 +51,13 @@ class ParkScreen extends ConsumerStatefulWidget {
   const ParkScreen({super.key});
 
   /// The free version opens 卡通城 (docs/design.md "以後上架和收費").
-  static const free = {Land.city};
+  static const free = Settings.freeLands;
 
   @override
   ConsumerState<ParkScreen> createState() => _ParkScreenState();
 }
 
-class _ParkScreenState extends ConsumerState<ParkScreen> with SingleTickerProviderStateMixin {
+class _ParkScreenState extends ConsumerState<ParkScreen> with SingleTickerProviderStateMixin, HushOnLeave {
   late final Sounds _sounds;
   late final _poof = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
   Land? _going;
@@ -78,7 +79,7 @@ class _ParkScreenState extends ConsumerState<ParkScreen> with SingleTickerProvid
   }
 
   void _say(String zh) {
-    if (mounted && ref.read(gameProvider).settings.voice) ref.read(voiceProvider).say(zh);
+    if (mounted) speak(ref, zh);
   }
 
   Future<void> _open(GameKind g) async {

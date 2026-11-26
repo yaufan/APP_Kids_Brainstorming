@@ -58,6 +58,17 @@ class _PairsGameState extends State<PairsGame> {
     setState(() => _to = e.localPosition);
   }
 
+  /// The touch was taken away (a call, the notification shade): the line
+  /// goes, it is not joined where the finger was.
+  void _cancel(PointerCancelEvent e) {
+    if (e.pointer != _pointer) return;
+    _pointer = null;
+    setState(() {
+      _from = null;
+      _to = null;
+    });
+  }
+
   void _up(PointerEvent e, Map<_End, Rect> cards) {
     if (e.pointer != _pointer) return;
     _pointer = null;
@@ -114,7 +125,7 @@ class _PairsGameState extends State<PairsGame> {
           onPointerDown: (e) => _down(e, cards),
           onPointerMove: _move,
           onPointerUp: (e) => _up(e, cards),
-          onPointerCancel: (e) => _up(e, cards),
+          onPointerCancel: _cancel,
           child: Stack(children: [
             for (final c in cards.entries)
               Positioned.fromRect(

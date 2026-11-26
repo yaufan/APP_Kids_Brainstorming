@@ -13,6 +13,7 @@ class DropBoard extends StatefulWidget {
     required this.things,
     required this.homes,
     required this.targets,
+    this.areas,
     required this.slot,
     required this.thingView,
     required this.targetView,
@@ -26,6 +27,10 @@ class DropBoard extends StatefulWidget {
   final Map<String, Rect> homes;
   final Map<String, Rect> targets;
 
+  /// Where things are dropped onto each target, when that is not all of its
+  /// picture (the sky's band across its square).
+  final Map<String, Rect>? areas;
+
   /// Where a thing sits once it is on [target] (the [n]th thing there).
   final Rect Function(String thing, String target, int n) slot;
   final Widget Function(String thing, {required bool lifted}) thingView;
@@ -33,7 +38,8 @@ class DropBoard extends StatefulWidget {
 
   /// Whether [thing] belongs on [target]; the game says why or gives a hint.
   final bool Function(String thing, String target) check;
-  final String Function(String thing) rightTarget;
+  /// Where [thing] belongs (null: nowhere here, nothing glows).
+  final String? Function(String thing) rightTarget;
   final Widget? background;
 
   /// A thing was picked up (the game says its name).
@@ -65,7 +71,7 @@ class DropBoardState extends State<DropBoard> {
   }
 
   String? _targetAt(Offset p) {
-    for (final e in widget.targets.entries) {
+    for (final e in (widget.areas ?? widget.targets).entries) {
       if (e.value.contains(p)) return e.key;
     }
     return null;
@@ -122,6 +128,14 @@ class DropBoardState extends State<DropBoard> {
     }
   }
 
+  /// The touch was taken away (a call, the notification shade): the thing
+  /// goes back where it was, it is not dropped where the finger was.
+  void _cancel(PointerCancelEvent e) {
+    if (e.pointer != _pointer) return;
+    _pointer = null;
+    setState(() => _dragging = null);
+  }
+
   void _drop(String thing, String target) {
     final right = widget.check(thing, target);
     setState(() {
@@ -170,7 +184,7 @@ class DropBoardState extends State<DropBoard> {
       onPointerDown: _down_,
       onPointerMove: _move,
       onPointerUp: _up,
-      onPointerCancel: _up,
+      onPointerCancel: _cancel,
       child: Stack(clipBehavior: Clip.none, children: [
         if (widget.background != null) Positioned.fill(child: widget.background!),
         for (final e in widget.targets.entries)

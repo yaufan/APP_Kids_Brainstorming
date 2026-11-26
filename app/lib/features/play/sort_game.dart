@@ -49,14 +49,13 @@ class _SortGameState extends State<SortGame> {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth, h = box.maxHeight;
         final trayH = (h * 0.27).clamp(110.0, 210.0);
-        final sceneH = math.min(h - trayH - 6, w * 600 / 390);
-        final sceneW = sceneH * 390 / 600;
+        const size0 = sortSceneSize;
+        final sceneH = math.min(h - trayH - 6, w * size0.height / size0.width);
+        final sceneW = sceneH * size0.width / size0.height;
         final left = (w - sceneW) / 2;
         final scene = Rect.fromLTWH(left, 0, sceneW, sceneH);
-        final targets = {
-          for (final p in widget.round.places)
-            p.id: Rect.fromCenter(center: Offset(left + p.x * sceneW, p.y * sceneH), width: p.w * sceneW, height: p.w * sceneW),
-        };
+        final targets = {for (final p in widget.round.places) p.id: p.picture(sceneW, sceneH).shift(Offset(left, 0))};
+        final areas = {for (final p in widget.round.places) p.id: p.area(sceneW, sceneH).shift(Offset(left, 0))};
         final things = [for (final t in widget.round.things) t.id];
         final n = things.length;
         final rows = n <= 3 ? 1 : 2;
@@ -79,8 +78,9 @@ class _SortGameState extends State<SortGame> {
           things: things,
           homes: homes,
           targets: targets,
+          areas: areas,
           slot: (t, target, k) {
-            final r = targets[target]!;
+            final r = areas[target]!;
             final s = r.width * 0.4;
             return Rect.fromCenter(center: r.center + Offset(((k % 3) - 1) * s * 0.55, (k ~/ 3) * s * 0.3), width: s, height: s);
           },

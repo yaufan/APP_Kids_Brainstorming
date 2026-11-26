@@ -61,8 +61,9 @@ class PlayScreen extends ConsumerStatefulWidget {
   ConsumerState<PlayScreen> createState() => _PlayScreenState();
 }
 
-class _PlayScreenState extends ConsumerState<PlayScreen> {
+class _PlayScreenState extends ConsumerState<PlayScreen> with HushOnLeave {
   late final Sounds _sounds;
+  late final Busy _busy;
   late final math.Random _random;
   late Object _round;
   var _roundNo = 0;
@@ -88,6 +89,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   void initState() {
     super.initState();
     _sounds = ref.read(soundsProvider);
+    _busy = ref.read(busyProvider);
     _random = ref.read(randomProvider);
     _sounds.hold(this, Music.values.byName(_land.name));
     _deal();
@@ -99,11 +101,14 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     _next?.cancel();
     _wait?.cancel();
     _cap?.cancel();
+    _busy.end(this);
     _sounds.release(this);
     super.dispose();
   }
 
+  /// A new round; when the play time runs out it is finished first.
   void _deal() {
+    _busy.start(this);
     final level = ref.read(gameProvider).levelFor(_game);
     final r = _random;
     switch (_game) {
@@ -147,10 +152,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
 
   /// Says [zh] (and [en] if the parent turned English on); completes when
   /// it has been said.
-  Future<void> _say(String zh, {String? en}) async {
-    final s = ref.read(gameProvider).settings;
-    if (mounted && s.voice) await ref.read(voiceProvider).say(zh, en: s.english ? en : null);
-  }
+  Future<void> _say(String zh, {String? en}) => mounted ? speak(ref, zh, en: en) : Future.value();
 
   void _ask() {
     if (!mounted) return;
@@ -213,6 +215,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
 
   void _advance() {
     if (!mounted) return;
+    // This round and its explanation are over.
+    _busy.end(this);
     _done++;
     if (_done >= _game.rounds) {
       final notifier = ref.read(gameProvider.notifier);

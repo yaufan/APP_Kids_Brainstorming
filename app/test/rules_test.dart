@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:think_park/core/content.dart';
 import 'package:think_park/core/game.dart';
+import 'package:think_park/core/providers.dart';
 import 'package:think_park/core/rounds.dart';
 import 'package:think_park/core/store.dart';
 
@@ -128,6 +130,28 @@ void main() {
     expect(round.why, '因為牠有長耳朵，又沒有圍巾，所以就是這隻小兔子！');
   });
 
+  test('放哪裡: no two places of a scene take the same spot, and all are inside the scene', () {
+    const size = sortSceneSize;
+    final scene = Rect.fromLTWH(0, 0, size.width, size.height);
+    for (final s in sortScenes) {
+      final areas = {for (final p in s.places) p.id: p.area(size.width, size.height)};
+      for (final MapEntry(key: id, value: a) in areas.entries) {
+        expect(scene.intersect(a), a, reason: '${s.id} $id is inside the scene (not over the tray)');
+        for (final MapEntry(key: other, value: b) in areas.entries) {
+          // (Touching is fine: the bins stand side by side.)
+          if (id != other) expect(a.deflate(0.01).overlaps(b), isFalse, reason: '${s.id}: $id and $other overlap');
+        }
+      }
+    }
+    // 大自然: the whole tree is the tree, its top too (the sky used to take it).
+    final nature = sortScenes.firstWhere((s) => s.id == 'nature');
+    final tree = nature.place('tree').area(size.width, size.height);
+    for (final f in [0.02, 0.2, 0.5, 0.98]) {
+      final spot = Offset(tree.center.dx, tree.top + f * tree.height);
+      expect([for (final p in nature.places) if (p.area(size.width, size.height).contains(spot)) p.id], ['tree']);
+    }
+  });
+
   test('哪個不一樣: one card breaks the rule the others share', () {
     final r = math.Random(5);
     for (final level in Level.values) {
@@ -147,6 +171,92 @@ void main() {
       expect(blockThings.where(rule.odd), isNotEmpty, reason: '${rule.tags}');
     }
   });
+
+  test('哪個不一樣 has one sensible answer: no airplane among flying animals, no tomato among red foods', () {
+    final flies = oddRules.firstWhere((r) => r.tags.contains('flies'));
+    expect(blockThings.where(flies.fits).every((b) => b.tags.contains('animal')), isTrue);
+    final red = oddRules.firstWhere((r) => r.tags.containsAll({'food', 'red'}));
+    expect(blockThings.where(red.fits).every((b) => b.tags.contains('fruit')), isTrue);
+    // 番茄 (a fruit to many in Taiwan, a vegetable to others) is only ever
+    // asked about as a round thing.
+    final tomato = blockThing('tomato');
+    expect([for (final r in oddRules) if (r.fits(tomato) || r.odd(tomato)) r.tags], [
+      {'round'},
+    ]);
+  });
+
+  test('a parent cannot leave the map empty', () {
+    const all = {GameKind.sort, GameKind.owner, GameKind.pairs, GameKind.detective, GameKind.odd, GameKind.next};
+    for (final level in Level.values) {
+      for (final full in [true, false]) {
+        final s = Settings(level: level, off: all, full: full).withAGame();
+        expect(GameKind.values.where(s.playable), isNotEmpty, reason: '$level $full');
+      }
+    }
+    // 小小 with only 小偵探 (which starts at 中) on.
+    final small = Settings(level: Level.small, off: all.difference({GameKind.detective})).withAGame();
+    expect(GameKind.values.where(small.playable), isNotEmpty);
+    const one = Settings(off: {GameKind.sort, GameKind.owner, GameKind.pairs, GameKind.detective, GameKind.odd});
+    expect(one.lastGame(GameKind.next), isTrue);
+    expect(one.lastGame(GameKind.odd), isFalse);
+    expect(const Settings().lastGame(GameKind.next), isFalse);
+    expect(GameKind.values.where(Settings.fromJson({'off': [for (final g in all) g.name]}).playable), isNotEmpty);
+  });
+
+  test('the sitting is kept: back within ten minutes goes on with it', () {
+    final t = DateTime(2026, 11, 6, 10);
+    final s = SavedSitting(const Duration(minutes: 4), t);
+    expect(s.goesOn(t.add(const Duration(minutes: 9, seconds: 59))), isTrue);
+    expect(s.goesOn(t.add(const Duration(minutes: 10))), isFalse);
+    expect(s.goesOn(t.subtract(const Duration(days: 1))), isTrue, reason: 'a clock moved back is no rest');
+    final g = Game(sitting: s).rest(t);
+    expect(g.sitting, isNull, reason: 'the rest ends the sitting');
+    final back = Game.fromJson(Game(sitting: s).toJson());
+    expect(back.sitting!.played, s.played);
+    expect(back.sitting!.seen, t);
+    expect(Game.fromJson({'sitting': {'played': -3, 'seen': 'x'}}).sitting, isNull);
+  });
+
+  test('the parent gate locks one minute, then five, then fifteen; a clock moved back never locks it for ever', () {
+    final t = DateTime(2026, 11, 6, 10);
+    var lock = const GateLock();
+    lock = lock.miss(t).miss(t);
+    expect(lock.left(t), Duration.zero);
+    lock = lock.miss(t);
+    expect(lock.left(t), const Duration(minutes: 1));
+    expect(lock.left(t.add(const Duration(seconds: 61))), Duration.zero);
+    for (final (n, length) in [(2, 5), (3, 15), (4, 15)]) {
+      final at = t.add(Duration(hours: n));
+      lock = lock.miss(at).miss(at).miss(at);
+      expect(lock.locks, n);
+      expect(lock.left(at), Duration(minutes: length));
+    }
+    // Kept in the game.
+    final back = Game.fromJson(Game(gate: lock).toJson()).gate;
+    expect(back.locks, 4);
+    expect(back.since, lock.since);
+    // A clock moved back a year: locked fifteen minutes from then, not a year.
+    final early = lock.since!.subtract(const Duration(days: 365));
+    final seen = lock.at(early);
+    expect(seen.since, early);
+    expect(seen.left(early.add(const Duration(minutes: 15))), Duration.zero);
+  });
+
+  test('a screen going away cannot let go of the next screen\'s card or question', () {
+    final busy = Busy();
+    final flip = Object(), find = Object();
+    busy.start(flip);
+    final first = busy.turn;
+    busy.start(flip);
+    expect(busy.turn, first, reason: 'the same card goes on');
+    busy.start(find);
+    busy.end(flip);
+    expect(busy.busy, isTrue);
+    expect(busy.turn, first + 1);
+    busy.end(find);
+    expect(busy.busy, isFalse);
+  });
+
 
   test('接下來是什麼: the answer continues the pattern and is among the choices', () {
     final r = math.Random(6);

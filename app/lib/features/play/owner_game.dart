@@ -39,7 +39,15 @@ class _OwnerGameState extends State<OwnerGame> {
 
   Owner _owner(String id) => widget.round.people.firstWhere((o) => o.id == id);
 
+  /// Everyone has their thing: 阿布 is explaining, and the thing nobody
+  /// needs (大) only goes back to the shelf, without a word over his.
+  bool get _over => _given.length == widget.round.people.length;
+
+  /// Tries with the thing nobody here needs (大).
+  var _spareTries = 0;
+
   bool _check(String thing, String target) {
+    if (_over) return false;
     final o = _owner(target);
     if (o.wants == thing) {
       _given.add(o.id);
@@ -53,7 +61,10 @@ class _OwnerGameState extends State<OwnerGame> {
       return true;
     }
     widget.hooks.sfx('bounce');
-    widget.hooks.miss(Strings.notTheirs(_name(thing), o.zh));
+    final spare = !widget.round.people.any((p) => p.wants == thing);
+    // Nobody glows for the spare thing; after two tries 阿布 says it is
+    // nobody's here.
+    widget.hooks.miss(spare && ++_spareTries >= 2 ? Strings.nobodys(_name(thing)) : Strings.notTheirs(_name(thing), o.zh));
     return false;
   }
 
@@ -115,9 +126,11 @@ class _OwnerGameState extends State<OwnerGame> {
             );
           },
           check: _check,
-          rightTarget: (t) => people.firstWhere((o) => o.wants == t, orElse: () => people.first).id,
+          // The spare thing (大) has no right person, so nobody glows for it.
+          rightTarget: (t) => people.where((o) => o.wants == t).firstOrNull?.id,
           onPick: (t) {
             widget.hooks.sfx('pick');
+            if (_over) return;
             widget.hooks.say(Strings.whose(_name(t)), en: widget.hooks.english ? ownerThings[t]?.en : null);
           },
         );

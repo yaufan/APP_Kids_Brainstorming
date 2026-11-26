@@ -80,6 +80,17 @@ def strawberry():
     return o
 
 
+@thing((-90, -104, 84, 92))
+def cherry():
+    # Two cherries on stems that meet at the top, and a leaf.
+    o = cap(-40, 30, 0, -86, 4.5, BR) + cap(38, 40, 0, -86, 4.5, BR)
+    o += lens(0, -86, 62, -98, 16, "#1E9E50")
+    for cx, cy in ((-40, 40), (38, 50)):
+        o += circle(cx, cy, 44, "#C9221A") + circle(cx - 4, cy - 4, 40, CR)
+        o += shine(cx - 18, cy - 18, 8, .5)
+    return o
+
+
 @thing((-87, -106, 99, 89))
 def watermelon():
     cx, cy, R = -10, -8, 76

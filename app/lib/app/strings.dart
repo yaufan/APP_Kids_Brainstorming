@@ -26,6 +26,7 @@ abstract final class Strings {
   static String whose(String thing) => '$thing是誰的呢？';
   static String notHere(String thing, String place) => '$thing不放$place喔，再想一想！';
   static String notTheirs(String thing, String who) => '$who不需要$thing喔，再想一想！';
+  static String nobodys(String thing) => '$thing不是他們的喔，留在架子上就好！';
   static const notPair = '它們不是一對喔，再想一想！';
   static const notOdd = '它和大家一樣喔，再找找看！';
   static const notNext = '再看一次火車，想一想！';
@@ -53,9 +54,9 @@ abstract final class Strings {
   static const callParent = '請爸爸媽媽來幫忙喔！';
   static const parentGateTitle = '家長確認';
   static String gateQuestion(String a, String b) => '$a 加 $b 等於多少？';
-  static const gateRules = '答錯三次要等一分鐘。';
+  static const gateRules = '答錯三次要等一分鐘，再錯會等更久。';
   static const wrongAnswer = '不對喔，換一題。';
-  static String gateWait(int s) => '請等 $s 秒再試';
+  static String gateWait(Duration left) => left > const Duration(minutes: 1) ? '請等 ${(left.inSeconds / 60).ceil()} 分鐘再試' : '請等 ${left.inSeconds + (left.inMilliseconds % 1000 > 0 ? 1 : 0)} 秒再試';
   static const backspace = '刪掉';
   static const cancel = '取消';
 
@@ -66,6 +67,7 @@ abstract final class Strings {
   static const ageNote = '答錯好幾次時，下一題會自動變簡單一點；答對了再變回來。';
   static const games = '要玩哪些遊戲';
   static const detectiveNote = '小偵探從「中」開始才會出現。';
+  static const lastGame = '至少要留一個遊戲。';
   static const playTime = '每次可以玩多久';
   static String minutes(int m) => '$m 分鐘';
   static const playTimeNote = '時間到了，樂園會天黑休息，請小朋友去把家裡的玩具放回家。要家長解開，或等一個小時，才能再玩。';
@@ -91,6 +93,6 @@ abstract final class Strings {
   static const fullNote = '免費版有卡通城的兩個遊戲；完整版有三個園區的全部遊戲。（測試版先全部打開。）';
   static const fullSwitch = '打開完整版（測試用）';
   static const about = '關於';
-  static const privacy = '不連網、不定位、沒有廣告、沒有帳號；玩的紀錄不會傳給任何人，只存在這支手機（和家長自己帳號的手機備份）裡。';
+  static const privacy = '不連網、不定位、沒有廣告、沒有帳號；玩的紀錄不會傳給任何人，只存在這支手機裡（也不會跟著手機備份到雲端）。';
   static String version(String v) => '版本 $v';
 }
